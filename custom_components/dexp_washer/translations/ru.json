@@ -1,0 +1,49 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Настройка стиральной машины",
+        "description": "Выберите три сущности одного моста ESPHome. Для фазы цикла укажите датчик DP 12.",
+        "data": {
+          "name": "Название",
+          "stage_entity": "Источник фазы цикла (DP 12)",
+          "remaining_entity": "Источник оставшегося времени",
+          "uart_active_entity": "Источник активности UART"
+        }
+      }
+    },
+    "error": {
+      "invalid_sources": "Выберите три разные сущности одного моста ESPHome."
+    },
+    "abort": {
+      "already_configured": "Этот мост ESPHome уже настроен."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "stage": {
+        "name": "Фаза цикла",
+        "state": {
+          "standby": "Ожидание",
+          "program_running": "Выполняется программа",
+          "rinsing": "Полоскание",
+          "spinning": "Отжим",
+          "finished": "Готово",
+          "no_data": "Нет данных UART",
+          "unknown_stage": "Неизвестная фаза"
+        }
+      },
+      "remaining": {
+        "name": "Оставшееся время"
+      }
+    },
+    "binary_sensor": {
+      "cycle_finished": {
+        "name": "Цикл завершён"
+      },
+      "panel_active": {
+        "name": "Панель активна"
+      }
+    }
+  }
+}

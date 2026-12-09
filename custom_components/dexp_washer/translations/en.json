@@ -1,0 +1,49 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up washer",
+        "description": "Select three entities from the same ESPHome bridge. Use the raw DP 12 sensor for the cycle phase.",
+        "data": {
+          "name": "Name",
+          "stage_entity": "Cycle phase source (DP 12)",
+          "remaining_entity": "Remaining time source",
+          "uart_active_entity": "UART activity source"
+        }
+      }
+    },
+    "error": {
+      "invalid_sources": "Select three distinct entities from the same ESPHome bridge."
+    },
+    "abort": {
+      "already_configured": "This ESPHome bridge is already configured."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "stage": {
+        "name": "Cycle phase",
+        "state": {
+          "standby": "Standby",
+          "program_running": "Program running",
+          "rinsing": "Rinsing",
+          "spinning": "Spinning",
+          "finished": "Finished",
+          "no_data": "No UART data",
+          "unknown_stage": "Unknown phase"
+        }
+      },
+      "remaining": {
+        "name": "Remaining time"
+      }
+    },
+    "binary_sensor": {
+      "cycle_finished": {
+        "name": "Cycle finished"
+      },
+      "panel_active": {
+        "name": "Panel active"
+      }
+    }
+  }
+}
