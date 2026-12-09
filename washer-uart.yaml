@@ -1,0 +1,150 @@
+esphome:
+  name: washer-uart
+  friendly_name: Washer UART
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          if (!id(washer_last_frame)) id(washer_uart_active).publish_state(false);
+
+esp8266:
+  board: esp12e
+
+logger:
+  baud_rate: 0
+
+api:
+  encryption:
+    key: !secret washer_uart_api_key
+
+ota:
+  - platform: esphome
+    password: !secret washer_uart_ota_password
+
+wifi:
+  ap:
+    ssid: "Washer UART Setup"
+    password: !secret washer_uart_ap_password
+
+captive_portal:
+
+uart:
+  id: washer_rx
+  rx_pin: GPIO3
+  baud_rate: 115200
+  debug:
+    direction: RX
+    dummy_receiver: true
+    sequence:
+      - lambda: |-
+          // Tuya UART: header, version, command, big-endian length, payload, sum.
+          static uint8_t frame[1031];
+          static size_t used = 0;
+          static size_t frame_size = 0;
+          static uint32_t last_chunk = 0;
+          const uint32_t now = millis();
+          if (now - last_chunk > 1000) used = 0;
+          last_chunk = now;
+
+          for (const uint8_t byte : bytes) {
+            if (used == 0 && byte != 0x55) continue;
+            if (used == 1 && byte != 0xAA) {
+              used = byte == 0x55 ? 1 : 0;
+              continue;
+            }
+            frame[used++] = byte;
+            if (used == 6) {
+              frame_size = 7 + (size_t(frame[4]) << 8) + frame[5];
+              if (frame_size > sizeof(frame)) used = 0;
+            }
+            if (used < 7 || used != frame_size) continue;
+            used = 0;
+
+            uint8_t checksum = 0;
+            for (size_t i = 0; i + 1 < frame_size; i++) checksum += frame[i];
+            if (checksum != frame[frame_size - 1]) continue;
+
+            id(washer_last_frame) = now;
+            if (!id(washer_uart_active).state) id(washer_uart_active).publish_state(true);
+            if (frame[3] != 0x07) continue;
+
+            const size_t payload_end = frame_size - 1;
+            for (size_t i = 6; i + 4 <= payload_end;) {
+              const uint8_t dp = frame[i];
+              const uint8_t type = frame[i + 1];
+              const size_t length = (size_t(frame[i + 2]) << 8) + frame[i + 3];
+              i += 4;
+              if (length > payload_end - i) break;
+              if (dp == 15 && type == 2 && length == 4 && !(frame[i] & 0x80)) {
+                const uint32_t minutes = (uint32_t(frame[i]) << 24) |
+                    (uint32_t(frame[i + 1]) << 16) | (uint32_t(frame[i + 2]) << 8) | frame[i + 3];
+                id(washer_remaining).publish_state(minutes);
+              } else if (dp == 2 && type == 1 && length == 1 && frame[i] <= 1) {
+                id(washer_dp2).publish_state(frame[i]);
+              } else if (dp == 12 && type == 4 && length == 1) {
+                id(washer_dp12).publish_state(frame[i]);
+              }
+              i += length;
+            }
+          }
+          UARTDebug::log_hex(direction, bytes, ':');
+
+globals:
+  - id: washer_last_frame
+    type: uint32_t
+    restore_value: false
+    initial_value: '0'
+
+interval:
+  - interval: 5s
+    then:
+      - lambda: |-
+          if (id(washer_uart_active).state && millis() - id(washer_last_frame) > 45000) {
+            id(washer_uart_active).publish_state(false);
+            id(washer_remaining).publish_state(NAN);
+            id(washer_dp2).publish_state(NAN);
+            id(washer_dp12).publish_state(NAN);
+          }
+
+sensor:
+  - platform: template
+    id: washer_remaining
+    name: "Remaining time"
+    device_class: duration
+    unit_of_measurement: min
+    accuracy_decimals: 0
+    update_interval: never
+  - platform: template
+    id: washer_dp2
+    name: "Tuya DP 2"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: never
+  - platform: template
+    id: washer_dp12
+    name: "Tuya DP 12"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: never
+
+select:
+  - platform: template
+    name: "UART baud rate"
+    options:
+      - "9600"
+      - "115200"
+    initial_option: "115200"
+    optimistic: true
+    set_action:
+      - lambda: |-
+          const uint32_t baud_rate = x == "9600" ? 9600 : 115200;
+          id(washer_rx).set_baud_rate(baud_rate);
+          id(washer_rx).load_settings(false);
+
+binary_sensor:
+  - platform: status
+    name: "Connection"
+  - platform: template
+    id: washer_uart_active
+    name: "Washer UART active"
+    entity_category: diagnostic
