@@ -9,7 +9,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import DOMAIN, SOURCE_KEYS
+from .const import DOMAIN, OPTIONAL_SOURCES, SOURCE_KEYS
 from .telemetry import Telemetry, read_telemetry
 
 PLATFORMS = (Platform.SENSOR, Platform.BINARY_SENSOR)
@@ -23,13 +23,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: WasherConfigEntry) -> bo
         er.async_resolve_entity_id(registry, entry.data[key]) for key in SOURCE_KEYS
     )
 
+    optional_ids = {
+        key: er.async_resolve_entity_id(registry, entry.options[key])
+        for key in OPTIONAL_SOURCES
+        if key in entry.options
+    }
+
+    @callback
+    def async_source_value(entity_id: str | None) -> str | None:
+        state = hass.states.get(entity_id) if entity_id else None
+        return state.state if state else None
+
     @callback
     def async_read() -> Telemetry:
         stage, remaining, uart_active = (
-            state.state if entity_id and (state := hass.states.get(entity_id)) else None
-            for entity_id in source_ids
+            async_source_value(entity_id) for entity_id in source_ids
         )
-        return read_telemetry(uart_active, stage, remaining)
+        return read_telemetry(
+            uart_active, stage, remaining,
+            **{key: async_source_value(entity_id) for key, entity_id in optional_ids.items()},
+        )
 
     async def async_update() -> Telemetry:
         return async_read()
@@ -50,7 +63,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WasherConfigEntry) -> bo
         if coordinator.data != telemetry or not coordinator.last_update_success:
             coordinator.async_set_updated_data(telemetry)
 
-    tracked_ids = [entity_id for entity_id in source_ids if entity_id is not None]
+    tracked_ids = [entity_id for entity_id in (*source_ids, *optional_ids.values()) if entity_id]
     if tracked_ids:
         entry.async_on_unload(
             async_track_state_change_event(hass, tracked_ids, async_refresh)

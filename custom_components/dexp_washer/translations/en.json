@@ -25,16 +25,32 @@
         "name": "Cycle phase",
         "state": {
           "standby": "Standby",
-          "program_running": "Program running",
+          "program_running": "Washing",
           "rinsing": "Rinsing",
           "spinning": "Spinning",
           "finished": "Finished",
           "no_data": "No UART data",
-          "unknown_stage": "Unknown phase"
+          "unknown_stage": "Unknown phase",
+          "paused": "Paused"
         }
       },
       "remaining": {
         "name": "Remaining time"
+      },
+      "program": {
+        "name": "Program",
+        "state": {
+          "cotton": "Cotton",
+          "spin": "Spin",
+          "quick_15": "Quick 15 min",
+          "unknown_program": "Unknown program"
+        }
+      },
+      "spin_speed": {
+        "name": "Spin speed"
+      },
+      "temperature": {
+        "name": "Wash temperature"
       }
     },
     "binary_sensor": {
@@ -43,7 +59,30 @@
       },
       "panel_active": {
         "name": "Panel active"
+      },
+      "mute": {
+        "name": "Mute"
+      },
+      "child_lock": {
+        "name": "Child lock"
       }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "description": "Select any available Tuya DP sensors from the same ESPHome bridge. All fields are optional.",
+        "data": {
+          "program": "Program (DP 3)",
+          "mute": "Mute (DP 8)",
+          "child_lock": "Child lock (DP 11)",
+          "spin_speed": "Spin speed (DP 16)",
+          "temperature": "Wash temperature (DP 26)"
+        }
+      }
+    },
+    "error": {
+      "invalid_optional_source": "Select a distinct sensor from this ESPHome bridge."
     }
   }
 }

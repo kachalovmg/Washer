@@ -2,12 +2,13 @@
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
+from homeassistant.core import callback
 from homeassistant.const import CONF_NAME
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
 
-from .const import CONF_REMAINING, CONF_STAGE, CONF_UART_ACTIVE, DOMAIN, SOURCE_KEYS
+from .const import CONF_REMAINING, CONF_STAGE, CONF_UART_ACTIVE, DOMAIN, OPTIONAL_SOURCES, SOURCE_KEYS
 
 FORM = vol.Schema(
     {
@@ -67,3 +68,68 @@ class WasherConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
 
         return self.async_show_form(step_id="user", data_schema=FORM, errors=errors)
+
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlowWithReload:
+        """Configure optional sensors once the bridge firmware provides them."""
+        return WasherOptionsFlow()
+
+
+class WasherOptionsFlow(OptionsFlowWithReload):
+    """Select additional DP sensors from the existing ESPHome bridge."""
+
+    async def async_step_init(self, user_input=None) -> ConfigFlowResult:
+        registry = er.async_get(self.hass)
+        required_ids = {
+            er.async_resolve_entity_id(registry, self.config_entry.data[key])
+            for key in SOURCE_KEYS
+        }
+        stage_id = er.async_resolve_entity_id(registry, self.config_entry.data[CONF_STAGE])
+        stage = registry.async_get(stage_id) if stage_id else None
+        errors = {}
+        if user_input is not None:
+            options = {}
+            used_ids = required_ids.copy()
+            for key, value in user_input.items():
+                entity_id = er.async_resolve_entity_id(registry, value)
+                entity = registry.async_get(entity_id) if entity_id else None
+                if (
+                    not entity or not stage or not stage.device_id
+                    or entity.device_id != stage.device_id
+                    or entity.platform != "esphome" or entity.domain != "sensor"
+                    or entity_id in used_ids
+                ):
+                    errors[key] = "invalid_optional_source"
+                else:
+                    options[key] = entity.id
+                    used_ids.add(entity_id)
+            if not errors:
+                return self.async_create_entry(title="", data=options)
+
+        candidates = [
+            entity.entity_id
+            for entity in er.async_entries_for_device(registry, stage.device_id)
+            if entity.platform == "esphome" and entity.domain == "sensor"
+            and entity.entity_id not in required_ids
+        ] if stage and stage.device_id else []
+        schema = vol.Schema({
+            vol.Optional(key): EntitySelector(EntitySelectorConfig(
+                domain="sensor", integration="esphome",
+                include_entities=candidates,
+            ))
+            for key in OPTIONAL_SOURCES
+        })
+        values = user_input if user_input is not None else self.config_entry.options
+        suggested = {
+            key: entity_id
+            for key in OPTIONAL_SOURCES
+            if (value := values.get(key))
+            and (entity_id := er.async_resolve_entity_id(registry, value))
+        }
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(schema, suggested),
+            errors=errors,
+        )

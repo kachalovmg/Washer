@@ -25,16 +25,32 @@
         "name": "Фаза цикла",
         "state": {
           "standby": "Ожидание",
-          "program_running": "Выполняется программа",
+          "program_running": "Стирка",
           "rinsing": "Полоскание",
           "spinning": "Отжим",
           "finished": "Готово",
           "no_data": "Нет данных UART",
-          "unknown_stage": "Неизвестная фаза"
+          "unknown_stage": "Неизвестная фаза",
+          "paused": "Пауза"
         }
       },
       "remaining": {
         "name": "Оставшееся время"
+      },
+      "program": {
+        "name": "Программа",
+        "state": {
+          "cotton": "Хлопок",
+          "spin": "Отжим",
+          "quick_15": "Быстрая 15 мин",
+          "unknown_program": "Неизвестная программа"
+        }
+      },
+      "spin_speed": {
+        "name": "Скорость отжима"
+      },
+      "temperature": {
+        "name": "Температура стирки"
       }
     },
     "binary_sensor": {
@@ -43,7 +59,30 @@
       },
       "panel_active": {
         "name": "Панель активна"
+      },
+      "mute": {
+        "name": "Без звука"
+      },
+      "child_lock": {
+        "name": "Блокировка от детей"
       }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "description": "Выберите доступные датчики Tuya DP того же моста ESPHome. Поля можно оставить пустыми.",
+        "data": {
+          "program": "Программа (DP 3)",
+          "mute": "Без звука (DP 8)",
+          "child_lock": "Блокировка от детей (DP 11)",
+          "spin_speed": "Скорость отжима (DP 16)",
+          "temperature": "Температура стирки (DP 26)"
+        }
+      }
+    },
+    "error": {
+      "invalid_optional_source": "Выберите отдельный датчик этого моста ESPHome."
     }
   }
 }

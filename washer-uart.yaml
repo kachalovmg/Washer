@@ -83,6 +83,16 @@ uart:
                 id(washer_dp2).publish_state(frame[i]);
               } else if (dp == 12 && type == 4 && length == 1) {
                 id(washer_dp12).publish_state(frame[i]);
+              } else if (dp == 3 && type == 4 && length == 1) {
+                id(washer_dp3).publish_state(frame[i]);
+              } else if (dp == 8 && type == 1 && length == 1 && frame[i] <= 1) {
+                id(washer_dp8).publish_state(frame[i]);
+              } else if (dp == 11 && type == 1 && length == 1 && frame[i] <= 1) {
+                id(washer_dp11).publish_state(frame[i]);
+              } else if (dp == 16 && type == 4 && length == 1) {
+                id(washer_dp16).publish_state(frame[i]);
+              } else if (dp == 26 && type == 4 && length == 1) {
+                id(washer_dp26).publish_state(frame[i]);
               }
               i += length;
             }
@@ -104,6 +114,11 @@ interval:
             id(washer_remaining).publish_state(NAN);
             id(washer_dp2).publish_state(NAN);
             id(washer_dp12).publish_state(NAN);
+            id(washer_dp3).publish_state(NAN);
+            id(washer_dp8).publish_state(NAN);
+            id(washer_dp11).publish_state(NAN);
+            id(washer_dp16).publish_state(NAN);
+            id(washer_dp26).publish_state(NAN);
           }
 
 sensor:
@@ -123,6 +138,36 @@ sensor:
   - platform: template
     id: washer_dp12
     name: "Tuya DP 12"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: never
+  - platform: template
+    id: washer_dp3
+    name: "Tuya DP 3"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: never
+  - platform: template
+    id: washer_dp8
+    name: "Tuya DP 8"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: never
+  - platform: template
+    id: washer_dp11
+    name: "Tuya DP 11"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: never
+  - platform: template
+    id: washer_dp16
+    name: "Tuya DP 16"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: never
+  - platform: template
+    id: washer_dp26
+    name: "Tuya DP 26"
     entity_category: diagnostic
     accuracy_decimals: 0
     update_interval: never

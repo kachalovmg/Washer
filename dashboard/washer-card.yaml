@@ -1,0 +1,45 @@
+type: vertical-stack
+cards:
+  - type: markdown
+    content: |-
+      {% set phase = 'sensor.dexp_wf_7s1h_cycle_phase' %}
+      {% set remaining = states('sensor.dexp_wf_7s1h_remaining_time') | int(-1) %}
+      {% set stage = states(phase) %}
+      {% set icons = {'rinsing': 'waves', 'spinning': 'rotate-right',
+                      'paused': 'pause-circle-outline', 'finished': 'check-circle-outline',
+                      'no_data': 'washing-machine-off'} %}
+      ## <ha-icon icon="mdi:{{ icons.get(stage, 'washing-machine') }}"></ha-icon> Стиральная машина
+
+      {% if stage == 'finished' %}
+      ### Стирка завершена
+      {% elif stage in ['unavailable', 'unknown'] %}
+      ### Ожидаем данные от моста
+      {% elif stage == 'no_data' %}
+      ### Нет сигнала от панели
+      {% elif remaining >= 0 %}
+      ### {{ '%d:%02d' | format(remaining // 60, remaining % 60) }} · {{ state_translated(phase) }}
+      {% else %}
+      ### {{ state_translated(phase) }}
+      {% endif %}
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: tile
+        entity: sensor.dexp_wf_7s1h_program
+        name: Программа
+      - type: tile
+        entity: sensor.dexp_wf_7s1h_temperature
+        name: Температура стирки
+      - type: tile
+        entity: sensor.dexp_wf_7s1h_spin_speed
+        name: Скорость отжима
+      - type: tile
+        entity: binary_sensor.dexp_wf_7s1h_child_lock
+        name: Блокировка от детей
+      - type: tile
+        entity: binary_sensor.dexp_wf_7s1h_mute
+        name: Без звука
+      - type: tile
+        entity: binary_sensor.dexp_wf_7s1h_panel_active
+        name: Связь с панелью
