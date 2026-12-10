@@ -65,7 +65,6 @@ uart:
             if (checksum != frame[frame_size - 1]) continue;
 
             id(washer_last_frame) = now;
-            if (!id(washer_uart_active).state) id(washer_uart_active).publish_state(true);
             if (frame[3] != 0x07) continue;
 
             const size_t payload_end = frame_size - 1;
@@ -75,29 +74,27 @@ uart:
               const size_t length = (size_t(frame[i + 2]) << 8) + frame[i + 3];
               i += 4;
               if (length > payload_end - i) break;
-              if (dp == 15 && type == 2 && length == 4 && !(frame[i] & 0x80)) {
-                const uint32_t minutes = (uint32_t(frame[i]) << 24) |
-                    (uint32_t(frame[i + 1]) << 16) | (uint32_t(frame[i + 2]) << 8) | frame[i + 3];
-                id(washer_remaining).publish_state(minutes);
-              } else if (dp == 2 && type == 1 && length == 1 && frame[i] <= 1) {
-                id(washer_dp2).publish_state(frame[i]);
-              } else if (dp == 12 && type == 4 && length == 1) {
-                id(washer_dp12).publish_state(frame[i]);
-              } else if (dp == 3 && type == 4 && length == 1) {
-                id(washer_dp3).publish_state(frame[i]);
-              } else if (dp == 8 && type == 1 && length == 1 && frame[i] <= 1) {
-                id(washer_dp8).publish_state(frame[i]);
-              } else if (dp == 11 && type == 1 && length == 1 && frame[i] <= 1) {
-                id(washer_dp11).publish_state(frame[i]);
-              } else if (dp == 16 && type == 4 && length == 1) {
-                id(washer_dp16).publish_state(frame[i]);
-              } else if (dp == 26 && type == 4 && length == 1) {
-                id(washer_dp26).publish_state(frame[i]);
+              // Cache numeric Tuya values by ID. Home Assistant interprets the IDs.
+              unsigned long word = 0;
+              if ((type == 1 || type == 4) && length == 1) {
+                word = frame[i];
+              } else if ((type == 2 && length == 4) ||
+                         (type == 5 && (length == 1 || length == 2 || length == 4))) {
+                for (size_t j = 0; j < length; j++) word = (word << 8) | frame[i + j];
+              } else {
+                i += length;
+                continue;
+              }
+
+              const uint8_t tag = type + 1;
+              if (id(washer_tags)[dp] != tag || id(washer_values)[dp] != word) {
+                id(washer_tags)[dp] = tag;
+                id(washer_values)[dp] = word;
+                id(washer_dirty_pages) |= uint16_t(1) << (dp / 16);
               }
               i += length;
             }
           }
-          UARTDebug::log_hex(direction, bytes, ':');
 
 globals:
   - id: washer_last_frame
@@ -105,71 +102,137 @@ globals:
     restore_value: false
     initial_value: '0'
 
+  - id: washer_values
+    type: 'std::array<uint32_t, 256>'
+    restore_value: false
+    initial_value: 'std::array<uint32_t, 256>{}'
+  - id: washer_tags
+    type: 'std::array<uint8_t, 256>'
+    restore_value: false
+    initial_value: 'std::array<uint8_t, 256>{}'
+  - id: washer_dirty_pages
+    type: uint16_t
+    restore_value: false
+    initial_value: '0xFFFF'
+
 interval:
-  - interval: 5s
+  - interval: 250ms
     then:
       - lambda: |-
-          if (id(washer_uart_active).state && millis() - id(washer_last_frame) > 45000) {
+          const uint32_t last_frame = id(washer_last_frame);
+          const bool active = last_frame && millis() - last_frame <= 45000;
+          if (!active && id(washer_uart_active).state) {
             id(washer_uart_active).publish_state(false);
-            id(washer_remaining).publish_state(NAN);
-            id(washer_dp2).publish_state(NAN);
-            id(washer_dp12).publish_state(NAN);
-            id(washer_dp3).publish_state(NAN);
-            id(washer_dp8).publish_state(NAN);
-            id(washer_dp11).publish_state(NAN);
-            id(washer_dp16).publish_state(NAN);
-            id(washer_dp26).publish_state(NAN);
+            id(washer_tags).fill(0);
+            id(washer_dirty_pages) = 0xFFFF;
           }
 
-sensor:
+          text_sensor::TextSensor *const pages[] = {
+            id(washer_raw_0), id(washer_raw_1), id(washer_raw_2), id(washer_raw_3),
+            id(washer_raw_4), id(washer_raw_5), id(washer_raw_6), id(washer_raw_7),
+            id(washer_raw_8), id(washer_raw_9), id(washer_raw_10), id(washer_raw_11),
+            id(washer_raw_12), id(washer_raw_13), id(washer_raw_14), id(washer_raw_15),
+          };
+          const uint16_t dirty = id(washer_dirty_pages);
+          id(washer_dirty_pages) = 0;
+          for (uint8_t page = 0; page < 16; page++) {
+            if (!(dirty & (uint16_t(1) << page))) continue;
+            std::string packed;
+            packed.reserve(144);
+            for (uint16_t dp = page * 16; dp < page * 16 + 16; dp++) {
+              char record[10];
+              const uint8_t tag = id(washer_tags)[dp];
+              const auto value = tag ? id(washer_values)[dp] : 0;
+              snprintf(record, sizeof(record), "%x%08lx",
+                       unsigned(tag & 0x0F), static_cast<unsigned long>(value));
+              packed += record;
+            }
+            pages[page]->publish_state(packed);
+          }
+          if (active && !id(washer_uart_active).state) {
+            id(washer_uart_active).publish_state(true);
+          }
+
+text_sensor:
   - platform: template
-    id: washer_remaining
-    name: "Remaining time"
-    device_class: duration
-    unit_of_measurement: min
-    accuracy_decimals: 0
+    id: washer_raw_0
+    name: "Washer UART data 00"
+    entity_category: diagnostic
     update_interval: never
   - platform: template
-    id: washer_dp2
-    name: "Tuya DP 2"
+    id: washer_raw_1
+    name: "Washer UART data 01"
     entity_category: diagnostic
-    accuracy_decimals: 0
     update_interval: never
   - platform: template
-    id: washer_dp12
-    name: "Tuya DP 12"
+    id: washer_raw_2
+    name: "Washer UART data 02"
     entity_category: diagnostic
-    accuracy_decimals: 0
     update_interval: never
   - platform: template
-    id: washer_dp3
-    name: "Tuya DP 3"
+    id: washer_raw_3
+    name: "Washer UART data 03"
     entity_category: diagnostic
-    accuracy_decimals: 0
     update_interval: never
   - platform: template
-    id: washer_dp8
-    name: "Tuya DP 8"
+    id: washer_raw_4
+    name: "Washer UART data 04"
     entity_category: diagnostic
-    accuracy_decimals: 0
     update_interval: never
   - platform: template
-    id: washer_dp11
-    name: "Tuya DP 11"
+    id: washer_raw_5
+    name: "Washer UART data 05"
     entity_category: diagnostic
-    accuracy_decimals: 0
     update_interval: never
   - platform: template
-    id: washer_dp16
-    name: "Tuya DP 16"
+    id: washer_raw_6
+    name: "Washer UART data 06"
     entity_category: diagnostic
-    accuracy_decimals: 0
     update_interval: never
   - platform: template
-    id: washer_dp26
-    name: "Tuya DP 26"
+    id: washer_raw_7
+    name: "Washer UART data 07"
     entity_category: diagnostic
-    accuracy_decimals: 0
+    update_interval: never
+  - platform: template
+    id: washer_raw_8
+    name: "Washer UART data 08"
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    id: washer_raw_9
+    name: "Washer UART data 09"
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    id: washer_raw_10
+    name: "Washer UART data 10"
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    id: washer_raw_11
+    name: "Washer UART data 11"
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    id: washer_raw_12
+    name: "Washer UART data 12"
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    id: washer_raw_13
+    name: "Washer UART data 13"
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    id: washer_raw_14
+    name: "Washer UART data 14"
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    id: washer_raw_15
+    name: "Washer UART data 15"
+    entity_category: diagnostic
     update_interval: never
 
 select:

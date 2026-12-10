@@ -12,3 +12,7 @@ OPTIONAL_SOURCES = {
     "spin_speed": 16,
     "temperature": 26,
 }
+
+CONF_BRIDGE = "bridge_device"
+RAW_PAGE_NAMES = tuple(f"Washer UART data {page:02d}" for page in range(16))
+UART_ACTIVE_NAME = "Washer UART active"

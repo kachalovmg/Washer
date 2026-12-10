@@ -9,25 +9,29 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import DOMAIN, OPTIONAL_SOURCES, SOURCE_KEYS
-from .telemetry import Telemetry, read_telemetry
+from .bridge import bridge_sources
+from .const import CONF_BRIDGE, DOMAIN, OPTIONAL_SOURCES, SOURCE_KEYS
+from .telemetry import Telemetry, read_bridge, read_telemetry
 
 PLATFORMS = (Platform.SENSOR, Platform.BINARY_SENSOR)
 type WasherConfigEntry = ConfigEntry[DataUpdateCoordinator[Telemetry]]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: WasherConfigEntry) -> bool:
-    """Subscribe to the configured ESPHome sensors."""
+    """Track the bridge, with a fallback while the old firmware is installed."""
     registry = er.async_get(hass)
-    source_ids = tuple(
-        er.async_resolve_entity_id(registry, entry.data[key]) for key in SOURCE_KEYS
-    )
+    device_id = entry.data.get(CONF_BRIDGE) or entry.unique_id
+    active_id: str | None = None
+    page_ids: tuple[str | None, ...] = ()
+    legacy_ids: dict[str, str | None] = {}
+    unsub_states = None
 
-    optional_ids = {
-        key: er.async_resolve_entity_id(registry, entry.options[key])
-        for key in OPTIONAL_SOURCES
-        if key in entry.options
-    }
+    @callback
+    def async_untrack() -> None:
+        nonlocal unsub_states
+        if unsub_states is not None:
+            unsub_states()
+            unsub_states = None
 
     @callback
     def async_source_value(entity_id: str | None) -> str | None:
@@ -36,12 +40,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: WasherConfigEntry) -> bo
 
     @callback
     def async_read() -> Telemetry:
+        if active_id and any(page_ids):
+            return read_bridge(
+                async_source_value(active_id),
+                tuple(async_source_value(entity_id) for entity_id in page_ids),
+            )
         stage, remaining, uart_active = (
-            async_source_value(entity_id) for entity_id in source_ids
+            async_source_value(legacy_ids.get(key)) for key in SOURCE_KEYS
         )
         return read_telemetry(
             uart_active, stage, remaining,
-            **{key: async_source_value(entity_id) for key, entity_id in optional_ids.items()},
+            **{key: async_source_value(legacy_ids.get(key)) for key in OPTIONAL_SOURCES},
         )
 
     async def async_update() -> Telemetry:
@@ -58,17 +67,37 @@ async def async_setup_entry(hass: HomeAssistant, entry: WasherConfigEntry) -> bo
     entry.runtime_data = coordinator
 
     @callback
-    def async_refresh(_event: Event[EventStateChangedData]) -> None:
+    def async_refresh(_event: Event[EventStateChangedData] | None = None) -> None:
         telemetry = async_read()
         if coordinator.data != telemetry or not coordinator.last_update_success:
             coordinator.async_set_updated_data(telemetry)
 
-    tracked_ids = [entity_id for entity_id in (*source_ids, *optional_ids.values()) if entity_id]
-    if tracked_ids:
-        entry.async_on_unload(
-            async_track_state_change_event(hass, tracked_ids, async_refresh)
-        )
-    coordinator.async_set_updated_data(async_read())
+    @callback
+    def async_bind_sources(_event: Event | None = None) -> None:
+        nonlocal active_id, page_ids, legacy_ids, unsub_states
+        new_active_id, new_page_ids = bridge_sources(registry, device_id)
+        new_legacy_ids = {
+            key: er.async_resolve_entity_id(registry, value)
+            for key, value in {
+                **{key: entry.data[key] for key in SOURCE_KEYS if key in entry.data},
+                **{key: entry.options[key] for key in OPTIONAL_SOURCES if key in entry.options},
+            }.items()
+        }
+        if (new_active_id, new_page_ids, new_legacy_ids) == (active_id, page_ids, legacy_ids):
+            return
+        async_untrack()
+        active_id, page_ids, legacy_ids = new_active_id, new_page_ids, new_legacy_ids
+        sources = (active_id, *page_ids) if active_id and any(page_ids) else legacy_ids.values()
+        tracked_ids = [entity_id for entity_id in sources if entity_id]
+        if tracked_ids:
+            unsub_states = async_track_state_change_event(hass, tracked_ids, async_refresh)
+        async_refresh()
+
+    entry.async_on_unload(async_untrack)
+    entry.async_on_unload(
+        hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, async_bind_sources)
+    )
+    async_bind_sources()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 

@@ -2,18 +2,15 @@
   "config": {
     "step": {
       "user": {
-        "title": "Настройка стиральной машины",
-        "description": "Выберите три сущности одного моста ESPHome. Для фазы цикла укажите датчик DP 12.",
+        "title": "Выбор моста",
+        "description": "Выберите устройство Washer UART с прошивкой 0.3.0 или новее.",
         "data": {
-          "name": "Название",
-          "stage_entity": "Источник фазы цикла (DP 12)",
-          "remaining_entity": "Источник оставшегося времени",
-          "uart_active_entity": "Источник активности UART"
+          "bridge_device": "Мост стиральной машины"
         }
       }
     },
     "error": {
-      "invalid_sources": "Выберите три разные сущности одного моста ESPHome."
+      "invalid_bridge": "Выберите Washer UART с обновлённой прошивкой и включёнными диагностическими сущностями моста."
     },
     "abort": {
       "already_configured": "Этот мост ESPHome уже настроен."
@@ -66,23 +63,6 @@
       "child_lock": {
         "name": "Блокировка от детей"
       }
-    }
-  },
-  "options": {
-    "step": {
-      "init": {
-        "description": "Выберите доступные датчики Tuya DP того же моста ESPHome. Поля можно оставить пустыми.",
-        "data": {
-          "program": "Программа (DP 3)",
-          "mute": "Без звука (DP 8)",
-          "child_lock": "Блокировка от детей (DP 11)",
-          "spin_speed": "Скорость отжима (DP 16)",
-          "temperature": "Температура стирки (DP 26)"
-        }
-      }
-    },
-    "error": {
-      "invalid_optional_source": "Выберите отдельный датчик этого моста ESPHome."
     }
   }
 }

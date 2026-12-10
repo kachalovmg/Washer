@@ -91,3 +91,30 @@ def read_telemetry(
         spin_speed=SPIN_SPEEDS.get(_integer(spin_speed)),
         temperature=TEMPERATURES.get(_integer(temperature)),
     )
+
+
+def read_bridge(
+    uart_active: str | None, pages: tuple[str | None, ...]
+) -> Telemetry:
+    """Decode fixed-width numeric UART records exposed by the bridge."""
+    def value(dp: int, expected_type: int) -> str | None:
+        page, index = divmod(dp, 16)
+        packed = pages[page]
+        if packed is None or len(packed) != 144:
+            return None
+        offset = index * 9
+        if packed[offset] != format(expected_type + 1, "x"):
+            return None
+        try:
+            number = int(packed[offset + 1 : offset + 9], 16)
+        except ValueError:
+            return None
+        if expected_type == 2 and number & 0x80000000:
+            number -= 0x100000000
+        return str(number)
+
+    return read_telemetry(
+        uart_active, value(12, 4), value(15, 2),
+        program=value(3, 4), mute=value(8, 1), child_lock=value(11, 1),
+        spin_speed=value(16, 4), temperature=value(26, 4),
+    )
