@@ -29,7 +29,8 @@
           "no_data": "No UART data",
           "unknown_stage": "Unknown phase",
           "paused": "Paused",
-          "draining": "Draining"
+          "draining": "Draining",
+          "off": "Off"
         }
       },
       "remaining": {

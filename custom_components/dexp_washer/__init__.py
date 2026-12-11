@@ -11,7 +11,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .bridge import bridge_sources
 from .const import CONF_BRIDGE, DOMAIN, OPTIONAL_SOURCES, SOURCE_KEYS
-from .telemetry import Telemetry, read_bridge, read_telemetry
+from .telemetry import Stage, Telemetry, read_bridge, read_telemetry
 
 PLATFORMS = (Platform.SENSOR, Platform.BINARY_SENSOR)
 type WasherConfigEntry = ConfigEntry[DataUpdateCoordinator[Telemetry]]
@@ -25,6 +25,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WasherConfigEntry) -> bo
     page_ids: tuple[str | None, ...] = ()
     legacy_ids: dict[str, str | None] = {}
     unsub_states = None
+    confirmed_off = False
 
     @callback
     def async_untrack() -> None:
@@ -32,6 +33,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WasherConfigEntry) -> bo
         if unsub_states is not None:
             unsub_states()
             unsub_states = None
+    confirmed_off = False
 
     @callback
     def async_source_value(entity_id: str | None) -> str | None:
@@ -40,11 +42,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: WasherConfigEntry) -> bo
 
     @callback
     def async_read() -> Telemetry:
+        nonlocal confirmed_off
         if active_id and any(page_ids):
-            return read_bridge(
+            telemetry = read_bridge(
                 async_source_value(active_id),
                 tuple(async_source_value(entity_id) for entity_id in page_ids),
             )
+            if telemetry.stage == Stage.NO_DATA and confirmed_off:
+                return Telemetry(Stage.OFF, None, False)
+            confirmed_off = telemetry.stage == Stage.OFF
+            return telemetry
+        confirmed_off = False
         stage, remaining, uart_active = (
             async_source_value(legacy_ids.get(key)) for key in SOURCE_KEYS
         )

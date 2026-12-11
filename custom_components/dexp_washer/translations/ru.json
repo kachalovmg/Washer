@@ -29,7 +29,8 @@
           "no_data": "Нет данных UART",
           "unknown_stage": "Неизвестная фаза",
           "paused": "Пауза",
-          "draining": "Слив"
+          "draining": "Слив",
+          "off": "Выключено"
         }
       },
       "remaining": {

@@ -8,6 +8,7 @@ from math import isfinite
 class Stage(StrEnum):
     """States supported by the observed protocol."""
 
+    OFF = "off"
     STANDBY = "standby"
     PROGRAM_RUNNING = "program_running"
     RINSING = "rinsing"
@@ -73,12 +74,16 @@ def read_telemetry(
     child_lock: str | None = None, spin_speed: str | None = None,
     temperature: str | None = None, speed_up: str | None = None,
     extra_rinse: str | None = None, door_locked: str | None = None,
+    power: str | None = None,
 ) -> Telemetry:
     """Suppress stored UART sensor values when the bridge stops hearing the washer."""
     if uart_active == "off":
         return Telemetry(Stage.NO_DATA, None, False)
     if uart_active != "on":
         return Telemetry(None, None, None)
+
+    if _boolean(power) is False:
+        return Telemetry(Stage.OFF, None, True, door_locked=_boolean(door_locked))
 
     code = _integer(stage)
     decoded = STAGES_BY_CODE.get(code, Stage.UNKNOWN_STAGE) if code is not None else None
@@ -128,5 +133,5 @@ def read_bridge(
         uart_active, value(12, 4), value(15, 2),
         program=value(3, 4), mute=value(8, 1), child_lock=value(11, 1),
         spin_speed=value(16, 4), temperature=value(26, 4),
-        speed_up=value(21, 1), extra_rinse=value(105, 1), door_locked=value(103, 1),
+        power=value(1, 1), speed_up=value(21, 1), extra_rinse=value(105, 1), door_locked=value(103, 1),
     )

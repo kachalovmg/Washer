@@ -7,7 +7,7 @@ cards:
       {% set stage = states(phase) %}
       {% set icons = {'rinsing': 'waves', 'spinning': 'rotate-right', 'draining': 'water-pump',
                       'paused': 'pause-circle-outline', 'finished': 'check-circle-outline',
-                      'no_data': 'washing-machine-off'} %}
+                      'no_data': 'washing-machine-off', 'off': 'washing-machine-off'} %}
       ## <ha-icon icon="mdi:{{ icons.get(stage, 'washing-machine') }}"></ha-icon> Стиральная машина
 
       {% if stage == 'finished' %}
@@ -21,31 +21,37 @@ cards:
       {% else %}
       ### {{ state_translated(phase) }}
       {% endif %}
-  - type: grid
-    columns: 2
-    square: false
-    cards:
-      - type: tile
-        entity: sensor.dexp_wf_7s1h_program
-        name: Программа
-      - type: tile
-        entity: sensor.dexp_wf_7s1h_wash_temperature
-        name: Температура стирки
-      - type: tile
-        entity: sensor.dexp_wf_7s1h_spin_speed
-        name: Скорость отжима
-      - type: tile
-        entity: binary_sensor.dexp_wf_7s1h_child_lock
-        name: Блокировка от детей
-      - type: tile
-        entity: binary_sensor.dexp_wf_7s1h_mute
-        name: Без звука
-      - type: tile
-        entity: binary_sensor.dexp_wf_7s1h_panel_active
-        name: Связь с панелью
-      - type: tile
-        entity: binary_sensor.dexp_wf_7s1h_speed_up
-      - type: tile
-        entity: binary_sensor.dexp_wf_7s1h_extra_rinse
-      - type: tile
-        entity: binary_sensor.dexp_wf_7s1h_door_locked
+  - type: conditional
+    conditions:
+      - condition: state
+        entity: sensor.dexp_wf_7s1h_cycle_phase
+        state_not: 'off'
+    card:
+      type: grid
+        columns: 2
+        square: false
+        cards:
+          - type: tile
+            entity: sensor.dexp_wf_7s1h_program
+            name: Программа
+          - type: tile
+            entity: sensor.dexp_wf_7s1h_wash_temperature
+            name: Температура стирки
+          - type: tile
+            entity: sensor.dexp_wf_7s1h_spin_speed
+            name: Скорость отжима
+          - type: tile
+            entity: binary_sensor.dexp_wf_7s1h_child_lock
+            name: Блокировка от детей
+          - type: tile
+            entity: binary_sensor.dexp_wf_7s1h_mute
+            name: Без звука
+          - type: tile
+            entity: binary_sensor.dexp_wf_7s1h_panel_active
+            name: Связь с панелью
+          - type: tile
+            entity: binary_sensor.dexp_wf_7s1h_speed_up
+          - type: tile
+            entity: binary_sensor.dexp_wf_7s1h_extra_rinse
+          - type: tile
+            entity: binary_sensor.dexp_wf_7s1h_door_locked

@@ -37,6 +37,7 @@ class WasherStage(WasherEntity, SensorEntity):
             Stage.PAUSED: "mdi:pause-circle-outline",
             Stage.FINISHED: "mdi:check-circle-outline",
             Stage.NO_DATA: "mdi:washing-machine-off",
+            Stage.OFF: "mdi:washing-machine-off",
         }.get(self.coordinator.data.stage, "mdi:washing-machine")
 
     @property
