@@ -12,13 +12,16 @@ from .telemetry import Stage
 async def async_setup_entry(
     hass: HomeAssistant, entry: WasherConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    """Add the completion and panel activity indicators."""
+    """Add the status indicators and selected options."""
     async_add_entities(
         [
             WasherCycleFinished(entry, "cycle_finished"),
             WasherPanelActive(entry, "panel_active"),
             WasherMute(entry, "mute"),
             WasherChildLock(entry, "child_lock"),
+            WasherOption(entry, "speed_up", "mdi:fast-forward-outline"),
+            WasherOption(entry, "extra_rinse", "mdi:waves"),
+            WasherOption(entry, "door_locked", "mdi:lock-outline"),
         ]
     )
 
@@ -66,3 +69,16 @@ class WasherChildLock(WasherEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         return self.coordinator.data.child_lock
+
+
+class WasherOption(WasherEntity, BinarySensorEntity):
+    """Report a boolean value from the washer."""
+
+    def __init__(self, entry: WasherConfigEntry, key: str, icon: str) -> None:
+        super().__init__(entry, key)
+        self._key = key
+        self._attr_icon = icon
+
+    @property
+    def is_on(self) -> bool | None:
+        return getattr(self.coordinator.data, self._key)

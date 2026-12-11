@@ -33,6 +33,7 @@ class WasherStage(WasherEntity, SensorEntity):
         return {
             Stage.RINSING: "mdi:waves",
             Stage.SPINNING: "mdi:rotate-right",
+            Stage.DRAINING: "mdi:water-pump",
             Stage.PAUSED: "mdi:pause-circle-outline",
             Stage.FINISHED: "mdi:check-circle-outline",
             Stage.NO_DATA: "mdi:washing-machine-off",

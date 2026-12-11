@@ -12,6 +12,7 @@ class Stage(StrEnum):
     PROGRAM_RUNNING = "program_running"
     RINSING = "rinsing"
     SPINNING = "spinning"
+    DRAINING = "draining"
     PAUSED = "paused"
     FINISHED = "finished"
     NO_DATA = "no_data"
@@ -26,7 +27,7 @@ STAGES_BY_CODE = {
     11: Stage.PAUSED,
     12: Stage.FINISHED,
 }
-TIMED_STAGES = {Stage.PROGRAM_RUNNING, Stage.RINSING, Stage.SPINNING, Stage.PAUSED, Stage.FINISHED}
+TIMED_STAGES = {Stage.PROGRAM_RUNNING, Stage.RINSING, Stage.SPINNING, Stage.DRAINING, Stage.PAUSED, Stage.FINISHED}
 
 
 @dataclass(frozen=True)
@@ -41,11 +42,14 @@ class Telemetry:
     child_lock: bool | None = None
     spin_speed: int | None = None
     temperature: int | None = None
+    speed_up: bool | None = None
+    extra_rinse: bool | None = None
+    door_locked: bool | None = None
 
 
-PROGRAMS = {0: "cotton", 8: "spin", 13: "quick_15"}
-SPIN_SPEEDS = {3: 800, 5: 1200}
-TEMPERATURES = {1: 20, 3: 40}
+PROGRAMS = {0: "cotton", 8: "spin", 9: "mixed", 13: "quick_15"}
+SPIN_SPEEDS = {0: 0, 1: 400, 2: 600, 3: 800, 4: 1000, 5: 1200}
+TEMPERATURES = {1: 20, 2: 30, 3: 40}
 
 
 def _boolean(value: str | None) -> bool | None:
@@ -67,7 +71,8 @@ def read_telemetry(
     uart_active: str | None, stage: str | None, remaining: str | None,
     *, program: str | None = None, mute: str | None = None,
     child_lock: str | None = None, spin_speed: str | None = None,
-    temperature: str | None = None,
+    temperature: str | None = None, speed_up: str | None = None,
+    extra_rinse: str | None = None, door_locked: str | None = None,
 ) -> Telemetry:
     """Suppress stored UART sensor values when the bridge stops hearing the washer."""
     if uart_active == "off":
@@ -77,6 +82,9 @@ def read_telemetry(
 
     code = _integer(stage)
     decoded = STAGES_BY_CODE.get(code, Stage.UNKNOWN_STAGE) if code is not None else None
+    rpm = SPIN_SPEEDS.get(_integer(spin_speed))
+    if decoded == Stage.SPINNING and rpm == 0:
+        decoded = Stage.DRAINING
     minutes = _integer(remaining) if decoded in TIMED_STAGES else None
     if decoded == Stage.FINISHED:
         minutes = 0
@@ -88,7 +96,10 @@ def read_telemetry(
         program=PROGRAMS.get(program_code, "unknown_program") if program_code is not None else None,
         mute=_boolean(mute),
         child_lock=_boolean(child_lock),
-        spin_speed=SPIN_SPEEDS.get(_integer(spin_speed)),
+        spin_speed=rpm,
+        speed_up=_boolean(speed_up),
+        extra_rinse=_boolean(extra_rinse),
+        door_locked=_boolean(door_locked),
         temperature=TEMPERATURES.get(_integer(temperature)),
     )
 
@@ -117,4 +128,5 @@ def read_bridge(
         uart_active, value(12, 4), value(15, 2),
         program=value(3, 4), mute=value(8, 1), child_lock=value(11, 1),
         spin_speed=value(16, 4), temperature=value(26, 4),
+        speed_up=value(21, 1), extra_rinse=value(105, 1), door_locked=value(103, 1),
     )

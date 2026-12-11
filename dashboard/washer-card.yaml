@@ -5,7 +5,7 @@ cards:
       {% set phase = 'sensor.dexp_wf_7s1h_cycle_phase' %}
       {% set remaining = states('sensor.dexp_wf_7s1h_remaining_time') | int(-1) %}
       {% set stage = states(phase) %}
-      {% set icons = {'rinsing': 'waves', 'spinning': 'rotate-right',
+      {% set icons = {'rinsing': 'waves', 'spinning': 'rotate-right', 'draining': 'water-pump',
                       'paused': 'pause-circle-outline', 'finished': 'check-circle-outline',
                       'no_data': 'washing-machine-off'} %}
       ## <ha-icon icon="mdi:{{ icons.get(stage, 'washing-machine') }}"></ha-icon> Стиральная машина
@@ -29,7 +29,7 @@ cards:
         entity: sensor.dexp_wf_7s1h_program
         name: Программа
       - type: tile
-        entity: sensor.dexp_wf_7s1h_temperature
+        entity: sensor.dexp_wf_7s1h_wash_temperature
         name: Температура стирки
       - type: tile
         entity: sensor.dexp_wf_7s1h_spin_speed
@@ -43,3 +43,9 @@ cards:
       - type: tile
         entity: binary_sensor.dexp_wf_7s1h_panel_active
         name: Связь с панелью
+      - type: tile
+        entity: binary_sensor.dexp_wf_7s1h_speed_up
+      - type: tile
+        entity: binary_sensor.dexp_wf_7s1h_extra_rinse
+      - type: tile
+        entity: binary_sensor.dexp_wf_7s1h_door_locked

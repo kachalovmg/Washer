@@ -28,7 +28,8 @@
           "finished": "Готово",
           "no_data": "Нет данных UART",
           "unknown_stage": "Неизвестная фаза",
-          "paused": "Пауза"
+          "paused": "Пауза",
+          "draining": "Слив"
         }
       },
       "remaining": {
@@ -40,7 +41,8 @@
           "cotton": "Хлопок",
           "spin": "Отжим",
           "quick_15": "Быстрая 15 мин",
-          "unknown_program": "Неизвестная программа"
+          "unknown_program": "Неизвестная программа",
+          "mixed": "Смешанные ткани"
         }
       },
       "spin_speed": {
@@ -62,6 +64,15 @@
       },
       "child_lock": {
         "name": "Блокировка от детей"
+      },
+      "speed_up": {
+        "name": "Ускорение"
+      },
+      "extra_rinse": {
+        "name": "Дополнительное полоскание"
+      },
+      "door_locked": {
+        "name": "Замок люка"
       }
     }
   }

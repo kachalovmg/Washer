@@ -28,7 +28,8 @@
           "finished": "Finished",
           "no_data": "No UART data",
           "unknown_stage": "Unknown phase",
-          "paused": "Paused"
+          "paused": "Paused",
+          "draining": "Draining"
         }
       },
       "remaining": {
@@ -40,7 +41,8 @@
           "cotton": "Cotton",
           "spin": "Spin",
           "quick_15": "Quick 15 min",
-          "unknown_program": "Unknown program"
+          "unknown_program": "Unknown program",
+          "mixed": "Mixed fabrics"
         }
       },
       "spin_speed": {
@@ -62,6 +64,15 @@
       },
       "child_lock": {
         "name": "Child lock"
+      },
+      "speed_up": {
+        "name": "Speed up"
+      },
+      "extra_rinse": {
+        "name": "Extra rinse"
+      },
+      "door_locked": {
+        "name": "Door locked"
       }
     }
   }
